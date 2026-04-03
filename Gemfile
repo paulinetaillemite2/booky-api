@@ -15,7 +15,7 @@ gem "puma", ">= 5.0"
 # gem "kredis"
 
 # Authentication
-gem "bcrypt", "~> 3.1.7"
+gem "bcrypt", "~> 3.1.22"
 gem "jwt", "~> 2.7"
 
 # Validation (contracts séparés des modèles)
