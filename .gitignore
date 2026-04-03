@@ -1,0 +1,30 @@
+# Environnement local — ne jamais commiter les secrets
+.env
+.env.local
+.env.*.local
+
+# Rails
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+/storage/*
+!/storage/.keep
+/tmp/storage/*
+!/tmp/storage/.keep
+/public/assets
+/app/assets/builds/*
+!/app/assets/builds/.keep
+
+# Ignorer les fichiers de cache et de config locale
+.byebug_history
+*.swp
+*.swo
+.DS_Store
+
+# Coverage et outils
+/coverage/
+/spec/tmp
+
+# Master key (garder config/master.key hors du repo si tu utilises credentials)
+# config/master.key
