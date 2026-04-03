@@ -1,0 +1,511 @@
+openapi: 3.0.3
+info:
+  title: Booky API
+  description: |
+    API REST pour une bibliothèque personnelle : comptes, livres, statuts de lecture, prêts entre utilisateurs.
+    Authentification par JWT (`Authorization: Bearer <token>`).
+  version: 1.0.0
+
+servers:
+  - url: http://127.0.0.1:3000
+    description: Développement local
+
+tags:
+  - name: Auth
+    description: Inscription et connexion
+  - name: Me
+    description: Profil utilisateur connecté
+  - name: UserBooks
+    description: Ma bibliothèque (possessions et statuts de lecture)
+  - name: Loans
+    description: Prêts et emprunts
+
+paths:
+  /api/v1/register:
+    post:
+      tags: [Auth]
+      summary: Créer un compte
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            examples:
+              flat:
+                value:
+                  email: reader@example.com
+                  password: password123
+                  password_confirmation: password123
+                  username: reader
+      responses:
+        "201":
+          description: Compte créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "422":
+          description: Validation impossible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+  /api/v1/login:
+    post:
+      tags: [Auth]
+      summary: Connexion
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Token JWT émis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Identifiants invalides
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimpleError"
+
+  /api/v1/me:
+    get:
+      tags: [Me]
+      summary: Profil du token courant
+      operationId: me
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Utilisateur courant
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/UserPublic"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimpleError"
+
+  /api/v1/user_books:
+    get:
+      tags: [UserBooks]
+      summary: Lister mes livres
+      operationId: listUserBooks
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [to_read, reading, finished]
+        - name: author
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filtre insensible à la casse (égalité sur le nom d’auteur)
+      responses:
+        "200":
+          description: Liste des entrées bibliothèque
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserBook"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [UserBooks]
+      summary: Ajouter un livre à ma bibliothèque
+      description: |
+        Crée ou réutilise un `Book` (par ISBN si fourni, sinon titre + auteur insensible à la casse),
+        puis crée le `UserBook` pour l’utilisateur connecté.
+      operationId: createUserBook
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBookRequest"
+      responses:
+        "201":
+          description: Livre ajouté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBook"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Erreur de validation ou doublon
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+  /api/v1/user_books/{id}:
+    patch:
+      tags: [UserBooks]
+      summary: Mettre à jour le statut de lecture
+      operationId: updateUserBook
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBookRequest"
+      responses:
+        "200":
+          description: Entrée mise à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBook"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+    delete:
+      tags: [UserBooks]
+      summary: Retirer un livre de ma bibliothèque
+      operationId: deleteUserBook
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/loans:
+    post:
+      tags: [Loans]
+      summary: Créer un prêt
+      operationId: createLoan
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLoanRequest"
+      responses:
+        "201":
+          description: Prêt créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Loan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: user_book ou emprunteur introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+  /api/v1/loans/lent:
+    get:
+      tags: [Loans]
+      summary: Mes prêts (je suis prêteur)
+      operationId: loansLent
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Liste des prêts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/loans/borrowed:
+    get:
+      tags: [Loans]
+      summary: Mes emprunts (je suis emprunteur)
+      operationId: loansBorrowed
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Liste des emprunts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/loans/{id}/complete:
+    patch:
+      tags: [Loans]
+      summary: Marquer un prêt comme rendu
+      description: Réservé au prêteur. Passe le statut à `returned` et renseigne `returned_at`.
+      operationId: completeLoan
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prêt clôturé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Loan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: Prêt déjà clos ou autre erreur métier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token obtenu via `/api/v1/register` ou `/api/v1/login`
+
+  responses:
+    Unauthorized:
+      description: Non authentifié
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SimpleError"
+    NotFound:
+      description: Ressource introuvable ou non autorisée
+      content: {}
+
+  schemas:
+    UserPublic:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/UserPublic"
+        token:
+          type: string
+
+    RegisterRequest:
+      type: object
+      required: [email, password, password_confirmation]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        password_confirmation:
+          type: string
+        username:
+          type: string
+          nullable: true
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    SimpleError:
+      type: object
+      properties:
+        error:
+          type: string
+
+    ValidationError:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: string
+
+    Book:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        author:
+          type: string
+        isbn:
+          type: string
+          nullable: true
+        pages:
+          type: integer
+          nullable: true
+
+    UserBook:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [to_read, reading, finished]
+        started_reading_at:
+          type: string
+          format: date
+          nullable: true
+        finished_reading_at:
+          type: string
+          format: date
+          nullable: true
+        book:
+          $ref: "#/components/schemas/Book"
+
+    CreateUserBookRequest:
+      type: object
+      required: [title, author]
+      properties:
+        title:
+          type: string
+        author:
+          type: string
+        isbn:
+          type: string
+          nullable: true
+        pages:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum: [to_read, reading, finished]
+          description: Optionnel, défaut to_read
+
+    UpdateUserBookRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [to_read, reading, finished]
+
+    Loan:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [active, returned]
+        loaned_at:
+          type: string
+          format: date-time
+        expected_return_date:
+          type: string
+          format: date
+        returned_at:
+          type: string
+          format: date-time
+          nullable: true
+        lender:
+          $ref: "#/components/schemas/UserPublic"
+        borrower:
+          $ref: "#/components/schemas/UserPublic"
+        user_book:
+          $ref: "#/components/schemas/UserBook"
+
+    CreateLoanRequest:
+      type: object
+      required: [user_book_id, borrower_id, expected_return_date]
+      properties:
+        user_book_id:
+          type: integer
+          description: ID d’un UserBook appartenant au prêteur connecté
+        borrower_id:
+          type: integer
+        expected_return_date:
+          type: string
+          format: date
+        loaned_at:
+          type: string
+          format: date-time
+          description: Optionnel, défaut maintenant (timezone application)
