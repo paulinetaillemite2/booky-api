@@ -16,7 +16,7 @@ gem "puma", ">= 5.0"
 
 # Authentication
 gem "bcrypt", "~> 3.1.7"
-gem "jwt", "~> 2.7"
+gem "jwt", "~> 3.1"
 
 # Validation (contracts séparés des modèles)
 gem "dry-validation", "~> 1.10"
