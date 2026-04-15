@@ -44,7 +44,7 @@ group :development, :test do
   # Testing
   gem "rspec-rails", "~> 6.0"
   gem "factory_bot_rails", "~> 6.2"
-  gem "faker", "~> 3.2"
+  gem "faker", "~> 3.7"
   gem "pry-rails", "~> 0.3"
 end
 
