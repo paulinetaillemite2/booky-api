@@ -52,7 +52,7 @@ group :test do
   gem "shoulda-matchers", "~> 5.3"
   gem "database_cleaner-active_record", "~> 2.1"
   gem "simplecov", require: false
-  gem "bullet", "~> 7.1"
+  gem "bullet", "~> 8.1"
 end
 
 group :development do
